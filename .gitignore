@@ -1,1 +1,8 @@
-build/test_routing
+# Compiled executables
+test_routing
+
+# Build directory
+build/
+
+# Object files
+*.o
