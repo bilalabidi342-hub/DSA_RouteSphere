@@ -27,7 +27,6 @@ bool DrawNavButton(Rectangle bounds, const char* text, bool active)
         DrawRectangleRec(bounds, Color{220, 230, 240, 255});
 
     Color textColor = active ? WHITE : DARKGRAY;
-
     DrawText(text, bounds.x + 15, bounds.y + 12, 20, textColor);
 
     return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
@@ -47,7 +46,6 @@ void DrawDashboardCard(int x, int y, const char* title, const char* value)
 void HandleTextInput(char* text, int maxLength)
 {
     int length = strlen(text);
-
     int key = GetCharPressed();
 
     while (key > 0)
@@ -63,9 +61,7 @@ void HandleTextInput(char* text, int maxLength)
     }
 
     if (IsKeyPressed(KEY_BACKSPACE) && length > 0)
-    {
         text[length - 1] = '\0';
-    }
 }
 
 void DrawInputBox(Rectangle bounds, const char* label, const char* value, bool active)
@@ -73,17 +69,12 @@ void DrawInputBox(Rectangle bounds, const char* label, const char* value, bool a
     DrawText(label, bounds.x, bounds.y - 25, 18, DARKGRAY);
 
     DrawRectangleRec(bounds, WHITE);
-
-    DrawRectangleLinesEx(
-        bounds,
-        2,
-        active ? BLUE : LIGHTGRAY
-    );
+    DrawRectangleLinesEx(bounds, 2, active ? BLUE : LIGHTGRAY);
 
     DrawText(value, bounds.x + 10, bounds.y + 10, 18, DARKGRAY);
 }
 
-bool DrawActionButton(Rectangle bounds, const char* text)
+bool DrawActionButton(Rectangle bounds, const char* text, Color color = DARKBLUE)
 {
     Vector2 mouse = GetMousePosition();
     bool hover = CheckCollisionPointRec(mouse, bounds);
@@ -92,16 +83,10 @@ bool DrawActionButton(Rectangle bounds, const char* text)
         bounds,
         0.2f,
         8,
-        hover ? Color{35, 100, 170, 255} : DARKBLUE
+        hover ? Color{35, 100, 170, 255} : color
     );
 
-    DrawText(
-        text,
-        bounds.x + 15,
-        bounds.y + 10,
-        18,
-        WHITE
-    );
+    DrawText(text, bounds.x + 15, bounds.y + 10, 18, WHITE);
 
     return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
@@ -119,13 +104,16 @@ int main()
     char nameInput[50] = "";
     char classInput[30] = "";
     char pickupInput[50] = "";
+    char deleteInput[20] = "";
 
     bool idActive = false;
     bool nameActive = false;
     bool classActive = false;
     bool pickupActive = false;
+    bool deleteActive = false;
 
     string message = "";
+    Color messageColor = DARKGREEN;
 
     while (!WindowShouldClose())
     {
@@ -140,6 +128,9 @@ int main()
 
         if (pickupActive)
             HandleTextInput(pickupInput, 49);
+
+        if (deleteActive)
+            HandleTextInput(deleteInput, 19);
 
         BeginDrawing();
 
@@ -184,13 +175,20 @@ int main()
 
             case STUDENTS:
             {
-                DrawText("Student Management", 280, 145, 28, DARKBLUE);
-                DrawText("Add and manage student records", 280, 180, 18, DARKGRAY);
+                DrawText("Student Management", 280, 135, 28, DARKBLUE);
+                DrawText("Add and manage student records", 280, 170, 18, DARKGRAY);
 
-                Rectangle idBox = {280, 245, 150, 40};
-                Rectangle nameBox = {450, 245, 200, 40};
-                Rectangle classBox = {670, 245, 140, 40};
-                Rectangle pickupBox = {830, 245, 220, 40};
+                DrawText("Add New Student", 280, 215, 22, DARKBLUE);
+
+                Rectangle idBox = {280, 265, 150, 40};
+                Rectangle nameBox = {450, 265, 200, 40};
+                Rectangle classBox = {670, 265, 140, 40};
+                Rectangle pickupBox = {830, 265, 220, 40};
+
+                DrawInputBox(idBox, "Student ID", idInput, idActive);
+                DrawInputBox(nameBox, "Student Name", nameInput, nameActive);
+                DrawInputBox(classBox, "Class", classInput, classActive);
+                DrawInputBox(pickupBox, "Pickup Point", pickupInput, pickupActive);
 
                 if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
                 {
@@ -200,14 +198,10 @@ int main()
                     nameActive = CheckCollisionPointRec(mouse, nameBox);
                     classActive = CheckCollisionPointRec(mouse, classBox);
                     pickupActive = CheckCollisionPointRec(mouse, pickupBox);
+                    deleteActive = false;
                 }
 
-                DrawInputBox(idBox, "Student ID", idInput, idActive);
-                DrawInputBox(nameBox, "Student Name", nameInput, nameActive);
-                DrawInputBox(classBox, "Class", classInput, classActive);
-                DrawInputBox(pickupBox, "Pickup Point", pickupInput, pickupActive);
-
-                if (DrawActionButton({280, 315, 150, 42}, "Add Student"))
+                if (DrawActionButton({280, 325, 150, 40}, "Add Student"))
                 {
                     int id = atoi(idInput);
 
@@ -215,19 +209,16 @@ int main()
                         strlen(classInput) == 0 || strlen(pickupInput) == 0)
                     {
                         message = "Please fill in all fields correctly.";
+                        messageColor = RED;
                     }
                     else
                     {
-                        Student student(
-                            id,
-                            nameInput,
-                            classInput,
-                            pickupInput
-                        );
+                        Student student(id, nameInput, classInput, pickupInput);
 
                         if (studentManager.addStudent(student))
                         {
                             message = "Student added successfully.";
+                            messageColor = DARKGREEN;
 
                             idInput[0] = '\0';
                             nameInput[0] = '\0';
@@ -237,49 +228,84 @@ int main()
                         else
                         {
                             message = "Student ID already exists.";
+                            messageColor = RED;
                         }
                     }
                 }
 
-                DrawText(message.c_str(), 450, 325, 18, DARKGREEN);
+                DrawText(message.c_str(), 450, 335, 18, messageColor);
 
-                DrawText("Student Records", 280, 390, 23, DARKBLUE);
+                DrawLine(280, 385, 1050, 385, LIGHTGRAY);
 
-                DrawText("ID", 280, 430, 18, DARKGRAY);
-                DrawText("Name", 370, 430, 18, DARKGRAY);
-                DrawText("Class", 590, 430, 18, DARKGRAY);
-                DrawText("Pickup Point", 700, 430, 18, DARKGRAY);
+                DrawText("Delete Student", 280, 405, 22, DARKBLUE);
 
-                DrawLine(280, 455, 1050, 455, LIGHTGRAY);
+                Rectangle deleteBox = {280, 455, 200, 40};
+
+                DrawInputBox(deleteBox, "Enter Student ID", deleteInput, deleteActive);
+
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+                {
+                    Vector2 mouse = GetMousePosition();
+
+                    if (CheckCollisionPointRec(mouse, deleteBox))
+                    {
+                        deleteActive = true;
+                        idActive = false;
+                        nameActive = false;
+                        classActive = false;
+                        pickupActive = false;
+                    }
+                }
+
+                if (DrawActionButton({510, 455, 130, 40}, "Delete", RED))
+                {
+                    int id = atoi(deleteInput);
+
+                    if (id <= 0 || strlen(deleteInput) == 0)
+                    {
+                        message = "Enter a valid student ID.";
+                        messageColor = RED;
+                    }
+                    else if (studentManager.deleteStudent(id))
+                    {
+                        message = "Student deleted successfully.";
+                        messageColor = DARKGREEN;
+                        deleteInput[0] = '\0';
+                    }
+                    else
+                    {
+                        message = "Student not found.";
+                        messageColor = RED;
+                    }
+                }
+
+                DrawLine(280, 520, 1050, 520, LIGHTGRAY);
+
+                DrawText("Student Records", 280, 535, 22, DARKBLUE);
+
+                DrawText("ID", 280, 575, 18, DARKGRAY);
+                DrawText("Name", 370, 575, 18, DARKGRAY);
+                DrawText("Class", 590, 575, 18, DARKGRAY);
+                DrawText("Pickup Point", 700, 575, 18, DARKGRAY);
+
+                DrawLine(280, 600, 1050, 600, LIGHTGRAY);
 
                 const vector<Student>& students = studentManager.getStudents();
 
-                int y = 470;
+                int y = 610;
 
-                for (int i = 0; i < students.size() && i < 6; i++)
+                for (int i = 0; i < students.size() && i < 2; i++)
                 {
-                    DrawText(
-                        TextFormat("%d", students[i].getId()),
-                        280, y, 17, DARKGRAY
-                    );
+                    DrawText(TextFormat("%d", students[i].getId()), 280, y, 16, DARKGRAY);
+                    DrawText(students[i].getName().c_str(), 370, y, 16, DARKGRAY);
+                    DrawText(students[i].getClassName().c_str(), 590, y, 16, DARKGRAY);
+                    DrawText(students[i].getPickupPoint().c_str(), 700, y, 16, DARKGRAY);
 
-                    DrawText(
-                        students[i].getName().c_str(),
-                        370, y, 17, DARKGRAY
-                    );
-
-                    DrawText(
-                        students[i].getClassName().c_str(),
-                        590, y, 17, DARKGRAY
-                    );
-
-                    DrawText(
-                        students[i].getPickupPoint().c_str(),
-                        700, y, 17, DARKGRAY
-                    );
-
-                    y += 32;
+                    y += 30;
                 }
+
+                if (students.empty())
+                    DrawText("No student records found.", 280, 610, 17, GRAY);
 
                 break;
             }
