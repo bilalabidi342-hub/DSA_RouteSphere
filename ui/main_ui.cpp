@@ -1,5 +1,11 @@
 
 #include "raylib.h"
+#include "../core/students/student_manager.h"
+#include <string>
+#include <cstring>
+#include <cstdlib>
+#include <vector>
+using namespace std;
 
 enum Page
 {
@@ -13,7 +19,6 @@ enum Page
 bool DrawNavButton(Rectangle bounds, const char* text, bool active)
 {
     Vector2 mouse = GetMousePosition();
-
     bool hover = CheckCollisionPointRec(mouse, bounds);
 
     if (active)
@@ -28,6 +33,79 @@ bool DrawNavButton(Rectangle bounds, const char* text, bool active)
     return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
 }
 
+void DrawDashboardCard(int x, int y, const char* title, const char* value)
+{
+    Rectangle card = {(float)x, (float)y, 170, 120};
+
+    DrawRectangleRounded(card, 0.15f, 10, Color{235, 242, 250, 255});
+    DrawRectangleRoundedLines(card, 0.15f, 10, Color{180, 195, 210, 255});
+
+    DrawText(title, x + 15, y + 22, 18, DARKGRAY);
+    DrawText(value, x + 15, y + 62, 30, DARKBLUE);
+}
+
+void HandleTextInput(char* text, int maxLength)
+{
+    int length = strlen(text);
+
+    int key = GetCharPressed();
+
+    while (key > 0)
+    {
+        if (key >= 32 && key <= 125 && length < maxLength)
+        {
+            text[length] = (char)key;
+            length++;
+            text[length] = '\0';
+        }
+
+        key = GetCharPressed();
+    }
+
+    if (IsKeyPressed(KEY_BACKSPACE) && length > 0)
+    {
+        text[length - 1] = '\0';
+    }
+}
+
+void DrawInputBox(Rectangle bounds, const char* label, const char* value, bool active)
+{
+    DrawText(label, bounds.x, bounds.y - 25, 18, DARKGRAY);
+
+    DrawRectangleRec(bounds, WHITE);
+
+    DrawRectangleLinesEx(
+        bounds,
+        2,
+        active ? BLUE : LIGHTGRAY
+    );
+
+    DrawText(value, bounds.x + 10, bounds.y + 10, 18, DARKGRAY);
+}
+
+bool DrawActionButton(Rectangle bounds, const char* text)
+{
+    Vector2 mouse = GetMousePosition();
+    bool hover = CheckCollisionPointRec(mouse, bounds);
+
+    DrawRectangleRounded(
+        bounds,
+        0.2f,
+        8,
+        hover ? Color{35, 100, 170, 255} : DARKBLUE
+    );
+
+    DrawText(
+        text,
+        bounds.x + 15,
+        bounds.y + 10,
+        18,
+        WHITE
+    );
+
+    return hover && IsMouseButtonPressed(MOUSE_BUTTON_LEFT);
+}
+
 int main()
 {
     InitWindow(1100, 700, "RouteSphere - School Bus Route Management");
@@ -35,15 +113,42 @@ int main()
 
     Page currentPage = DASHBOARD;
 
+    StudentManager studentManager;
+
+    char idInput[20] = "";
+    char nameInput[50] = "";
+    char classInput[30] = "";
+    char pickupInput[50] = "";
+
+    bool idActive = false;
+    bool nameActive = false;
+    bool classActive = false;
+    bool pickupActive = false;
+
+    string message = "";
+
     while (!WindowShouldClose())
     {
+        if (idActive)
+            HandleTextInput(idInput, 19);
+
+        if (nameActive)
+            HandleTextInput(nameInput, 49);
+
+        if (classActive)
+            HandleTextInput(classInput, 29);
+
+        if (pickupActive)
+            HandleTextInput(pickupInput, 49);
+
         BeginDrawing();
-        ClearBackground(RAYWHITE);
+
+        ClearBackground(Color{245, 247, 250, 255});
 
         DrawRectangle(0, 0, 1100, 70, DARKBLUE);
         DrawText("RouteSphere", 30, 20, 30, WHITE);
 
-        DrawRectangle(0, 70, 230, 630, LIGHTGRAY);
+        DrawRectangle(0, 70, 230, 630, Color{235, 239, 244, 255});
 
         if (DrawNavButton({15, 100, 200, 45}, "Dashboard", currentPage == DASHBOARD))
             currentPage = DASHBOARD;
@@ -65,30 +170,119 @@ int main()
         switch (currentPage)
         {
             case DASHBOARD:
-    DrawText("Welcome to RouteSphere", 280, 150, 30, DARKBLUE);
-    DrawText("School Bus Route Management System", 280, 195, 20, DARKGRAY);
+            {
+                DrawText("Welcome to RouteSphere", 280, 150, 30, DARKBLUE);
+                DrawText("School Bus Route Management System", 280, 195, 20, DARKGRAY);
 
-    DrawRectangle(280, 260, 170, 120, LIGHTGRAY);
-    DrawText("Total Students", 295, 280, 18, DARKGRAY);
-    DrawText("250", 295, 320, 30, DARKBLUE);
+                DrawDashboardCard(280, 260, "Total Students", TextFormat("%d", studentManager.getTotalStudents()));
+                DrawDashboardCard(480, 260, "Total Buses", "12");
+                DrawDashboardCard(680, 260, "Total Routes", "18");
+                DrawDashboardCard(880, 260, "Active Accounts", "8");
 
-    DrawRectangle(480, 260, 170, 120, LIGHTGRAY);
-    DrawText("Total Buses", 495, 280, 18, DARKGRAY);
-    DrawText("12", 495, 320, 30, DARKBLUE);
-
-    DrawRectangle(680, 260, 170, 120, LIGHTGRAY);
-    DrawText("Total Routes", 695, 280, 18, DARKGRAY);
-    DrawText("18", 695, 320, 30, DARKBLUE);
-
-    DrawRectangle(880, 260, 170, 120, LIGHTGRAY);
-    DrawText("Active Accounts", 895, 280, 18, DARKGRAY);
-    DrawText("8", 895, 320, 30, DARKBLUE);
-    break;
+                break;
+            }
 
             case STUDENTS:
-                DrawText("Students Management", 280, 160, 30, DARKBLUE);
-                DrawText("Student section", 280, 205, 20, DARKGRAY);
+            {
+                DrawText("Student Management", 280, 145, 28, DARKBLUE);
+                DrawText("Add and manage student records", 280, 180, 18, DARKGRAY);
+
+                Rectangle idBox = {280, 245, 150, 40};
+                Rectangle nameBox = {450, 245, 200, 40};
+                Rectangle classBox = {670, 245, 140, 40};
+                Rectangle pickupBox = {830, 245, 220, 40};
+
+                if (IsMouseButtonPressed(MOUSE_BUTTON_LEFT))
+                {
+                    Vector2 mouse = GetMousePosition();
+
+                    idActive = CheckCollisionPointRec(mouse, idBox);
+                    nameActive = CheckCollisionPointRec(mouse, nameBox);
+                    classActive = CheckCollisionPointRec(mouse, classBox);
+                    pickupActive = CheckCollisionPointRec(mouse, pickupBox);
+                }
+
+                DrawInputBox(idBox, "Student ID", idInput, idActive);
+                DrawInputBox(nameBox, "Student Name", nameInput, nameActive);
+                DrawInputBox(classBox, "Class", classInput, classActive);
+                DrawInputBox(pickupBox, "Pickup Point", pickupInput, pickupActive);
+
+                if (DrawActionButton({280, 315, 150, 42}, "Add Student"))
+                {
+                    int id = atoi(idInput);
+
+                    if (id <= 0 || strlen(nameInput) == 0 ||
+                        strlen(classInput) == 0 || strlen(pickupInput) == 0)
+                    {
+                        message = "Please fill in all fields correctly.";
+                    }
+                    else
+                    {
+                        Student student(
+                            id,
+                            nameInput,
+                            classInput,
+                            pickupInput
+                        );
+
+                        if (studentManager.addStudent(student))
+                        {
+                            message = "Student added successfully.";
+
+                            idInput[0] = '\0';
+                            nameInput[0] = '\0';
+                            classInput[0] = '\0';
+                            pickupInput[0] = '\0';
+                        }
+                        else
+                        {
+                            message = "Student ID already exists.";
+                        }
+                    }
+                }
+
+                DrawText(message.c_str(), 450, 325, 18, DARKGREEN);
+
+                DrawText("Student Records", 280, 390, 23, DARKBLUE);
+
+                DrawText("ID", 280, 430, 18, DARKGRAY);
+                DrawText("Name", 370, 430, 18, DARKGRAY);
+                DrawText("Class", 590, 430, 18, DARKGRAY);
+                DrawText("Pickup Point", 700, 430, 18, DARKGRAY);
+
+                DrawLine(280, 455, 1050, 455, LIGHTGRAY);
+
+                const vector<Student>& students = studentManager.getStudents();
+
+                int y = 470;
+
+                for (int i = 0; i < students.size() && i < 6; i++)
+                {
+                    DrawText(
+                        TextFormat("%d", students[i].getId()),
+                        280, y, 17, DARKGRAY
+                    );
+
+                    DrawText(
+                        students[i].getName().c_str(),
+                        370, y, 17, DARKGRAY
+                    );
+
+                    DrawText(
+                        students[i].getClassName().c_str(),
+                        590, y, 17, DARKGRAY
+                    );
+
+                    DrawText(
+                        students[i].getPickupPoint().c_str(),
+                        700, y, 17, DARKGRAY
+                    );
+
+                    y += 32;
+                }
+
                 break;
+            }
 
             case BUSES:
                 DrawText("Buses Management", 280, 160, 30, DARKBLUE);
