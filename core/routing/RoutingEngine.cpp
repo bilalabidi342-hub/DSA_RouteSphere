@@ -21,4 +21,8 @@ bool RoutingEngine::openRoad(int a, int b) {
     return graph.openRoad(a, b);
 }
 
+int RoutingEngine::stopCount() const
+{
+    return graph.stopCount();
+}
 // Remaining functions will be implemented on later days.

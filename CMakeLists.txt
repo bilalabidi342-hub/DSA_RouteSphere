@@ -5,7 +5,11 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Console program (no Raylib needed)
-add_executable(console_app console/main_console.cpp)
+add_executable(console_app
+    console/main_console.cpp
+    core/routing/RoutingEngine.cpp
+    core/routing/Graph.cpp
+)
 
 # Download and build Raylib automatically
 include(FetchContent)
