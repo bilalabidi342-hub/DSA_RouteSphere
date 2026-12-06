@@ -5,6 +5,8 @@
 #include "student.h"
 #include <iostream>
 #include <vector>
+#include <fstream>
+#include <iomanip>
 using namespace std;
 
 class StudentManager
@@ -76,6 +78,49 @@ public:
     const vector<Student>& getStudents() const
     {
         return students;
+    }
+
+    bool saveToFile(string filename)
+    {
+        ofstream file(filename);
+
+        if (!file.is_open())
+            return false;
+
+        for (const Student& student : students)
+        {
+            file << student.getId() << " "
+                 << quoted(student.getName()) << " "
+                 << quoted(student.getClassName()) << " "
+                 << quoted(student.getPickupPoint()) << "\n";
+        }
+
+        file.close();
+        return true;
+    }
+
+    bool loadFromFile(string filename)
+    {
+        ifstream file(filename);
+
+        if (!file.is_open())
+            return false;
+
+        students.clear();
+
+        int id;
+        string name, className, pickupPoint;
+
+        while (file >> id
+                    >> quoted(name)
+                    >> quoted(className)
+                    >> quoted(pickupPoint))
+        {
+            addStudent(Student(id, name, className, pickupPoint));
+        }
+
+        file.close();
+        return true;
     }
 };
 

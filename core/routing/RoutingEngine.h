@@ -4,6 +4,7 @@
 
 #include "../common.h"
 #include "Graph.h"
+#include <string>
 
 class RoutingEngine {
 
@@ -35,11 +36,17 @@ public:
 
     bool getStop(int id, char* nameOut, int& x, int& y) const;
 
+    bool getStopAt(int index, int& id, char* nameOut, int& x, int& y) const;
+
     int roadCount() const;
 
     bool getRoad(int index, int& a, int& b, int& km, bool& closed) const;
 
     int bruteForceBest(int depot, const int* stopIds, int n);
+
+    bool saveToFile(const std::string& filename);
+
+    bool loadFromFile(const std::string& filename);
 };
 
 #endif

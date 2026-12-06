@@ -4,6 +4,8 @@
 
 #include "account.h"
 #include <vector>
+#include <fstream>
+#include <iomanip>
 using namespace std;
 
 class AccountManager
@@ -61,6 +63,45 @@ public:
     const vector<Account>& getAccounts() const
     {
         return accounts;
+    }
+
+    bool saveToFile(string filename)
+    {
+        ofstream file(filename);
+
+        if (!file.is_open())
+            return false;
+
+        for (const Account& account : accounts)
+        {
+            file << account.getId() << " "
+                 << quoted(account.getUsername()) << " "
+                 << quoted(account.getRole()) << "\n";
+        }
+
+        file.close();
+        return true;
+    }
+
+    bool loadFromFile(string filename)
+    {
+        ifstream file(filename);
+
+        if (!file.is_open())
+            return false;
+
+        accounts.clear();
+
+        int id;
+        string username, role;
+
+        while (file >> id >> quoted(username) >> quoted(role))
+        {
+            addAccount(Account(id, username, "", role));
+        }
+
+        file.close();
+        return true;
     }
 };
 
