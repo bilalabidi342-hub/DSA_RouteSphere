@@ -6,6 +6,7 @@
 #include <vector>
 #include <string>
 #include <climits>
+#include <algorithm>
 
 bool RoutingEngine::addStop(int id, const char* name, int x, int y)
 {
@@ -134,6 +135,11 @@ bool RoutingEngine::planRoute(
     return true;
 }
 
+int RoutingEngine::criticalRoads(int outA[], int outB[])
+{
+    return graph.criticalRoads(outA, outB);
+}
+
 int RoutingEngine::stopCount() const
 {
     return graph.stopCount();
@@ -157,6 +163,98 @@ int RoutingEngine::roadCount() const
 bool RoutingEngine::getRoad(int index, int& a, int& b, int& km, bool& closed) const
 {
     return graph.getRoad(index, a, b, km, closed);
+}
+
+bool RoutingEngine::bruteForceBest(
+    int depot,
+    const int* stopIds,
+    int n,
+    Path& out
+)
+{
+    out.len = 0;
+    out.distance = 0;
+    out.found = false;
+
+    const int MAX_BRUTE_FORCE_STOPS = 8;
+
+    if (stopIds == nullptr || n <= 0 || n > MAX_BRUTE_FORCE_STOPS)
+        return false;
+
+    Path depotCheck = shortestPath(depot, depot);
+
+    if (!depotCheck.found)
+        return false;
+
+    std::vector<int> order;
+
+    for (int i = 0; i < n; i++)
+    {
+        if (stopIds[i] == depot)
+            return false;
+
+        Path stopCheck = shortestPath(stopIds[i], stopIds[i]);
+
+        if (!stopCheck.found)
+            return false;
+
+        for (int j = 0; j < i; j++)
+        {
+            if (stopIds[i] == stopIds[j])
+                return false;
+        }
+
+        order.push_back(stopIds[i]);
+    }
+
+    std::sort(order.begin(), order.end());
+
+    int bestDistance = INT_MAX;
+    std::vector<int> bestOrder;
+    bool foundBest = false;
+
+    do
+    {
+        int currentStop = depot;
+        int totalDistance = 0;
+        bool validRoute = true;
+
+        for (int i = 0; i < n; i++)
+        {
+            Path segment = shortestPath(currentStop, order[i]);
+
+            if (!segment.found)
+            {
+                validRoute = false;
+                break;
+            }
+
+            if (totalDistance > INT_MAX - segment.distance)
+            {
+                validRoute = false;
+                break;
+            }
+
+            totalDistance += segment.distance;
+            currentStop = order[i];
+        }
+
+        if (validRoute && totalDistance < bestDistance)
+        {
+            bestDistance = totalDistance;
+            bestOrder = order;
+            foundBest = true;
+        }
+
+    } while (std::next_permutation(order.begin(), order.end()));
+
+    if (!foundBest)
+        return false;
+
+    if (!planRoute(depot, bestOrder.data(), n, out))
+        return false;
+
+    return true;
 }
 
 bool RoutingEngine::saveToFile(const std::string& filename)

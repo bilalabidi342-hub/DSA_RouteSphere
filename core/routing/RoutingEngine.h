@@ -42,7 +42,7 @@ public:
 
     bool getRoad(int index, int& a, int& b, int& km, bool& closed) const;
 
-    int bruteForceBest(int depot, const int* stopIds, int n);
+    bool bruteForceBest(int depot, const int* stopIds, int n, Path& out);
 
     bool saveToFile(const std::string& filename);
 

@@ -57,6 +57,8 @@ public:
     bool getRoad(int index, int& a, int& b, int& km, bool& closed) const;
 
     bool shortestPath(int from, int to, Path& result) const;
+
+    int criticalRoads(int outA[], int outB[]) const;
 };
 
 #endif

@@ -452,3 +452,80 @@ bool Graph::shortestPath(int from, int to, Path& result) const {
 
     return true;
 }
+
+int Graph::criticalRoads(int outA[], int outB[]) const {
+
+    if (outA == nullptr || outB == nullptr) {
+        return 0;
+    }
+
+    int criticalCount = 0;
+
+    for (int i = 0; i < GRAPH_MAX_STOPS; i++) {
+
+        if (!stops[i].active) {
+            continue;
+        }
+
+        Node* road = stops[i].head;
+
+        while (road != nullptr) {
+
+            int a = stops[i].id;
+            int b = road->stopId;
+
+            if (a < b && !road->closed) {
+
+                int start = findStopIndex(a);
+                int destination = findStopIndex(b);
+
+                bool visited[GRAPH_MAX_STOPS] = { false };
+                int stack[GRAPH_MAX_STOPS];
+                int top = 0;
+
+                stack[top++] = start;
+                visited[start] = true;
+
+                while (top > 0) {
+
+                    int current = stack[--top];
+
+                    Node* neighbour = stops[current].head;
+
+                    while (neighbour != nullptr) {
+
+                        int nextIndex = findStopIndex(neighbour->stopId);
+
+                        bool sameRoad =
+                            (stops[current].id == a &&
+                             neighbour->stopId == b) ||
+                            (stops[current].id == b &&
+                             neighbour->stopId == a);
+
+                        if (!neighbour->closed &&
+                            !sameRoad &&
+                            nextIndex != -1 &&
+                            !visited[nextIndex]) {
+
+                            visited[nextIndex] = true;
+                            stack[top++] = nextIndex;
+                        }
+
+                        neighbour = neighbour->next;
+                    }
+                }
+
+                if (!visited[destination]) {
+
+                    outA[criticalCount] = a;
+                    outB[criticalCount] = b;
+                    criticalCount++;
+                }
+            }
+
+            road = road->next;
+        }
+    }
+
+    return criticalCount;
+}

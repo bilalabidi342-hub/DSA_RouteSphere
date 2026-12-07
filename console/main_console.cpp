@@ -7,6 +7,7 @@
 #include "../core/students/student_manager.h"
 #include "../core/accounts/account_manager.h"
 #include "../core/routing/RoutingEngine.h"
+#include "../core/fleet/bus_manager.h"
 
 using namespace std;
 
@@ -217,12 +218,167 @@ void accountMenu(AccountManager& manager)
     } while (choice != 0);
 }
 
+void fleetMenu(BusManager& manager)
+{
+    int choice;
+
+    do
+    {
+        cout << "\n===== FLEET MANAGEMENT =====\n";
+        cout << "1. Add Bus\n";
+        cout << "2. View All Buses\n";
+        cout << "3. Search Bus\n";
+        cout << "4. Remove Bus\n";
+        cout << "5. Assign Driver\n";
+        cout << "6. Update Bus Availability\n";
+        cout << "0. Back\n";
+
+        choice = getInteger("Enter choice: ");
+
+        if (choice == 1)
+        {
+            int id = getInteger("Enter bus ID: ");
+            string registration = getText("Enter registration number: ");
+            int capacity = getInteger("Enter bus capacity: ");
+            int driverId = getInteger("Enter driver ID (-1 if unassigned): ");
+
+            if (driverId == 0 || driverId < -1)
+            {
+                cout << "Invalid driver ID.\n";
+            }
+            else if (manager.addBus(Bus(id, registration, capacity, driverId)))
+            {
+                cout << "Bus added successfully.\n";
+
+                if (!manager.saveToFile("buses.txt"))
+                    cout << "Warning: Could not save bus records.\n";
+            }
+            else
+            {
+                cout << "Could not add bus. Check ID, registration, or capacity.\n";
+            }
+        }
+        else if (choice == 2)
+        {
+            if (manager.getTotalBuses() == 0)
+            {
+                cout << "No buses found.\n";
+            }
+            else
+            {
+                cout << "\n===== ALL BUSES =====\n";
+
+                for (int i = 0; i < manager.getTotalBuses(); i++)
+                {
+                    Bus* bus = manager.getBusAt(i);
+
+                    if (bus != nullptr)
+                    {
+                        cout << "\nBus ID: " << bus->getId();
+                        cout << "\nRegistration: " << bus->getRegistrationNumber();
+                        cout << "\nCapacity: " << bus->getCapacity();
+                        cout << "\nDriver ID: "
+                             << (bus->getDriverId() == -1 ? "Unassigned" : to_string(bus->getDriverId()));
+                        cout << "\nAvailability: "
+                             << (bus->isAvailable() ? "Available" : "Unavailable");
+                        cout << "\n-------------------------\n";
+                    }
+                }
+            }
+        }
+        else if (choice == 3)
+        {
+            int id = getInteger("Enter bus ID: ");
+            Bus* bus = manager.findBus(id);
+
+            if (bus != nullptr)
+            {
+                cout << "\nBus ID: " << bus->getId();
+                cout << "\nRegistration: " << bus->getRegistrationNumber();
+                cout << "\nCapacity: " << bus->getCapacity();
+                cout << "\nDriver ID: "
+                     << (bus->getDriverId() == -1 ? "Unassigned" : to_string(bus->getDriverId()));
+                cout << "\nAvailability: "
+                     << (bus->isAvailable() ? "Available" : "Unavailable") << "\n";
+            }
+            else
+            {
+                cout << "Bus not found.\n";
+            }
+        }
+        else if (choice == 4)
+        {
+            int id = getInteger("Enter bus ID: ");
+
+            if (manager.removeBus(id))
+            {
+                cout << "Bus removed successfully.\n";
+
+                if (!manager.saveToFile("buses.txt"))
+                    cout << "Warning: Could not save bus records.\n";
+            }
+            else
+            {
+                cout << "Bus not found.\n";
+            }
+        }
+        else if (choice == 5)
+        {
+            int busId = getInteger("Enter bus ID: ");
+            int driverId = getInteger("Enter new driver ID: ");
+
+            if (manager.assignDriver(busId, driverId))
+            {
+                cout << "Driver assigned successfully.\n";
+
+                if (!manager.saveToFile("buses.txt"))
+                    cout << "Warning: Could not save bus records.\n";
+            }
+            else
+            {
+                cout << "Could not assign driver. Check bus and driver IDs.\n";
+            }
+        }
+        else if (choice == 6)
+        {
+            int busId = getInteger("Enter bus ID: ");
+
+            cout << "1. Available\n";
+            cout << "2. Unavailable\n";
+
+            int status = getInteger("Select status: ");
+
+            if (status == 1 || status == 2)
+            {
+                if (manager.updateAvailability(busId, status == 1))
+                {
+                    cout << "Bus availability updated.\n";
+
+                    if (!manager.saveToFile("buses.txt"))
+                        cout << "Warning: Could not save bus records.\n";
+                }
+                else
+                {
+                    cout << "Bus not found.\n";
+                }
+            }
+            else
+            {
+                cout << "Invalid status.\n";
+            }
+        }
+        else if (choice != 0)
+        {
+            cout << "Invalid choice.\n";
+        }
+
+    } while (choice != 0);
+}
+
 void saveRoutes(RoutingEngine& routing)
 {
     if (!routing.saveToFile("routes.txt"))
-    {
         cout << "Warning: Could not save routing records.\n";
-    }
 }
 
 void routingMenu(RoutingEngine& routing)
@@ -242,6 +398,8 @@ void routingMenu(RoutingEngine& routing)
         cout << "8. Check Connectivity\n";
         cout << "9. Find Nearest Stop\n";
         cout << "10. Plan Route\n";
+        cout << "11. Find Critical Roads\n";
+        cout << "12. Find Best Route (Brute Force)\n";
         cout << "0. Back\n";
 
         choice = getInteger("Enter choice: ");
@@ -408,9 +566,7 @@ void routingMenu(RoutingEngine& routing)
                 int candidates[MAX_STOPS];
 
                 for (int i = 0; i < n; i++)
-                {
                     candidates[i] = getInteger("Enter candidate stop ID: ");
-                }
 
                 int nearest = routing.nearestStop(fromStop, candidates, n);
 
@@ -442,9 +598,7 @@ void routingMenu(RoutingEngine& routing)
                 int stopIds[MAX_STOPS];
 
                 for (int i = 0; i < n; i++)
-                {
                     stopIds[i] = getInteger("Enter stop ID to visit: ");
-                }
 
                 Path result{};
 
@@ -461,13 +615,73 @@ void routingMenu(RoutingEngine& routing)
                             cout << " -> ";
                     }
 
-                    cout << "\nTotal distance: "
-                         << result.distance << " km\n";
+                    cout << "\nTotal distance: " << result.distance << " km\n";
                 }
                 else
                 {
                     cout << "\nCould not plan the complete route.\n";
                     cout << "Check stop IDs, road connections, and closed roads.\n";
+                }
+            }
+        }
+        else if (choice == 11)
+        {
+            int criticalA[GRAPH_MAX_STOPS];
+            int criticalB[GRAPH_MAX_STOPS];
+
+            int count = routing.criticalRoads(criticalA, criticalB);
+
+            cout << "\n===== CRITICAL ROADS =====\n";
+
+            if (count == 0)
+                cout << "No critical roads found.\n";
+            else
+            {
+                cout << "The following open roads are critical:\n";
+
+                for (int i = 0; i < count; i++)
+                    cout << "Stop " << criticalA[i]
+                         << " <-> Stop " << criticalB[i] << "\n";
+            }
+        }
+        else if (choice == 12)
+        {
+            int depot = getInteger("Enter depot stop ID: ");
+            int n = getInteger("Enter number of stops to visit (1-8): ");
+
+            if (n < 1 || n > 8)
+            {
+                cout << "Brute force supports between 1 and 8 stops.\n";
+            }
+            else
+            {
+                int stopIds[8];
+
+                for (int i = 0; i < n; i++)
+                    stopIds[i] = getInteger("Enter stop ID to visit: ");
+
+                Path result{};
+
+                if (routing.bruteForceBest(depot, stopIds, n, result))
+                {
+                    cout << "\n===== BEST ROUTE (BRUTE FORCE) =====\n";
+                    cout << "Optimized route: ";
+
+                    for (int i = 0; i < result.len; i++)
+                    {
+                        cout << result.stops[i];
+
+                        if (i < result.len - 1)
+                            cout << " -> ";
+                    }
+
+                    cout << "\nMinimum total distance: "
+                         << result.distance << " km\n";
+                }
+                else
+                {
+                    cout << "\nCould not find a complete route.\n";
+                    cout << "Check stop IDs, duplicates, and open-road connections.\n";
                 }
             }
         }
@@ -484,6 +698,7 @@ int main()
     StudentManager students;
     AccountManager accounts;
     RoutingEngine routing;
+    BusManager buses;
 
     if (!students.loadFromFile("students.txt"))
         cout << "No previous student records found. Starting fresh.\n";
@@ -493,6 +708,9 @@ int main()
 
     if (!routing.loadFromFile("routes.txt"))
         cout << "No previous routing records found. Starting fresh.\n";
+
+    if (!buses.loadFromFile("buses.txt"))
+        cout << "No previous bus records found. Starting fresh.\n";
 
     int choice;
 
@@ -504,6 +722,7 @@ int main()
         cout << "1. Student Management\n";
         cout << "2. Account Management\n";
         cout << "3. Routing Management\n";
+        cout << "4. Fleet Management\n";
         cout << "0. Exit\n";
 
         choice = getInteger("Enter choice: ");
@@ -514,6 +733,8 @@ int main()
             accountMenu(accounts);
         else if (choice == 3)
             routingMenu(routing);
+        else if (choice == 4)
+            fleetMenu(buses);
         else if (choice == 0)
             cout << "Exiting application. Goodbye!\n";
         else
