@@ -1,8 +1,14 @@
+cat > .gitignore << 'EOF'
 # Compiled executables
 test_routing
+*.exe
 
 # Build directory
 build/
 
 # Object files
 *.o
+
+# macOS
+.DS_Store
+EOF
