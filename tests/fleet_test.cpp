@@ -1,71 +1,60 @@
-
+#include <cassert>
 #include <iostream>
+#include <cstring>
+#include <cstdio>
+
 #include "../core/fleet/bus_manager.h"
 
-using namespace std;
-
-int main()
-{
+int main() {
     BusManager manager;
-
-    cout << "===== FLEET MANAGEMENT TEST =====\n";
 
     Bus bus1(101, "LEA-1234", 30, 501);
     Bus bus2(102, "LEB-5678", 40, 502);
 
-    cout << "\nAdding buses:\n";
+    assert(manager.addBus(bus1));
+    assert(manager.addBus(bus2));
+    assert(manager.getTotalBuses() == 2);
 
-    cout << "Bus 101: "
-         << (manager.addBus(bus1) ? "Added" : "Failed") << endl;
-
-    cout << "Bus 102: "
-         << (manager.addBus(bus2) ? "Added" : "Failed") << endl;
-
-    cout << "Total buses: " << manager.getTotalBuses() << endl;
-
-    cout << "\nTesting duplicate ID:\n";
-
-    Bus duplicateBus(101, "LEC-9999", 25, 503);
-
-    cout << (manager.addBus(duplicateBus) ? "Added" : "Rejected")
-         << endl;
-
-    cout << "\nSearching for bus 101:\n";
+    // Reject duplicate ID and duplicate registration
+    assert(!manager.addBus(Bus(101, "LEC-9999", 25, 503)));
+    assert(!manager.addBus(Bus(103, "LEA-1234", 25, 503)));
 
     Bus* foundBus = manager.findBus(101);
+    assert(foundBus != nullptr);
+    assert(std::strcmp(foundBus->getRegistrationNumber(), "LEA-1234") == 0);
+    assert(foundBus->getCapacity() == 30);
+    assert(foundBus->getDriverId() == 501);
 
-    if (foundBus != nullptr)
-    {
-        cout << "Registration: "
-             << foundBus->getRegistrationNumber() << endl;
+    assert(manager.assignDriver(101, 600));
+    assert(manager.findBus(101)->getDriverId() == 600);
 
-        cout << "Capacity: "
-             << foundBus->getCapacity() << endl;
+    // Seat allocation & freeing
+    assert(manager.allocateSeat(101));
+    assert(manager.allocateSeat(101));
+    assert(manager.busLoad(101) == 2);
+    assert(manager.freeSeat(101));
+    assert(manager.busLoad(101) == 1);
 
-        cout << "Driver ID: "
-             << foundBus->getDriverId() << endl;
-    }
+    // Availability
+    assert(manager.updateAvailability(101, false));
+    assert(!manager.findBus(101)->isAvailable());
+    assert(!manager.allocateSeat(101));
+    assert(manager.findFirstBusWithFreeSeat() == 102);
 
-    cout << "\nChanging driver:\n";
+    // Persistence round-trip
+    const char* tmpBuses = "/tmp/test_routesphere_buses.txt";
+    assert(manager.saveToFile(tmpBuses));
+    BusManager loaded;
+    assert(loaded.loadFromFile(tmpBuses));
+    assert(loaded.getTotalBuses() == 2);
+    assert(loaded.busLoad(101) == 1);
+    assert(!loaded.findBus(101)->isAvailable());
+    std::remove(tmpBuses);
 
-    manager.assignDriver(101, 600);
+    assert(loaded.removeBus(102));
+    assert(loaded.getTotalBuses() == 1);
+    assert(loaded.findBus(102) == nullptr);
 
-    cout << "New driver ID: "
-         << manager.findBus(101)->getDriverId() << endl;
-
-    cout << "\nChanging availability:\n";
-
-    manager.updateAvailability(101, false);
-
-    cout << "Bus available: "
-         << (manager.findBus(101)->isAvailable() ? "Yes" : "No")
-         << endl;
-
-    cout << "\nRemoving bus 102:\n";
-
-    cout << (manager.removeBus(102) ? "Removed" : "Not found") << endl;
-
-    cout << "Total buses: " << manager.getTotalBuses() << endl;
-
+    std::cout << "fleet_test PASSED all assertions!\n";
     return 0;
 }
