@@ -1,65 +1,60 @@
-
 #include "RoutingEngine.h"
 
 #include <fstream>
 #include <iomanip>
-#include <vector>
-#include <string>
+#include <cstring>
 #include <climits>
-#include <algorithm>
 
-bool RoutingEngine::addStop(int id, const char* name, int x, int y)
-{
+bool RoutingEngine::addStop(int id, const char* name, int x, int y) {
     return graph.addStop(id, name, x, y);
 }
 
-bool RoutingEngine::addRoad(int a, int b, int km)
-{
+bool RoutingEngine::removeStop(int id) {
+    return graph.removeStop(id);
+}
+
+bool RoutingEngine::addRoad(int a, int b, int km) {
     return graph.addRoad(a, b, km);
 }
 
-bool RoutingEngine::closeRoad(int a, int b)
-{
+bool RoutingEngine::removeRoad(int a, int b) {
+    return graph.removeRoad(a, b);
+}
+
+bool RoutingEngine::closeRoad(int a, int b) {
     return graph.closeRoad(a, b);
 }
 
-bool RoutingEngine::openRoad(int a, int b)
-{
+bool RoutingEngine::openRoad(int a, int b) {
     return graph.openRoad(a, b);
 }
 
-Path RoutingEngine::shortestPath(int from, int to)
-{
+Path RoutingEngine::shortestPath(int from, int to) {
     Path result{};
-
     graph.shortestPath(from, to, result);
-
     return result;
 }
 
-bool RoutingEngine::isReachable(int a, int b)
-{
-    Path result = shortestPath(a, b);
-
-    return result.found;
+bool RoutingEngine::isReachable(int a, int b) {
+    return graph.isReachableBFS(a, b);
 }
 
-int RoutingEngine::nearestStop(int fromStop, const int* candidates, int n)
-{
-    if (n <= 0 || candidates == nullptr)
+int RoutingEngine::unreachableStopsFrom(int from, int outStopIds[], int maxOut) const {
+    return graph.unreachableStopsFrom(from, outStopIds, maxOut);
+}
+
+int RoutingEngine::nearestStop(int fromStop, const int* candidates, int n) {
+    if (n <= 0 || candidates == nullptr) {
         return -1;
+    }
 
     int nearest = -1;
     int shortestDistance = -1;
 
-    for (int i = 0; i < n; i++)
-    {
+    for (int i = 0; i < n; i++) {
         Path result = shortestPath(fromStop, candidates[i]);
-
-        if (result.found)
-        {
-            if (nearest == -1 || result.distance < shortestDistance)
-            {
+        if (result.found) {
+            if (nearest == -1 || result.distance < shortestDistance) {
                 nearest = candidates[i];
                 shortestDistance = result.distance;
             }
@@ -69,62 +64,50 @@ int RoutingEngine::nearestStop(int fromStop, const int* candidates, int n)
     return nearest;
 }
 
-bool RoutingEngine::planRoute(
+bool RoutingEngine::planRouteInOrder(
     int depot,
     const int* stopIds,
     int n,
     Path& out
-)
-{
+) {
     out.len = 0;
     out.distance = 0;
     out.found = false;
 
-    if (n < 0 || n >= MAX_STOPS ||
-        (n > 0 && stopIds == nullptr))
-    {
+    if (n < 0 || n >= MAX_STOPS || (n > 0 && stopIds == nullptr)) {
         return false;
     }
 
     Path first = shortestPath(depot, depot);
-
-    if (!first.found)
+    if (!first.found) {
         return false;
+    }
 
     out.stops[0] = depot;
     out.len = 1;
 
     int currentStop = depot;
 
-    for (int i = 0; i < n; i++)
-    {
+    for (int i = 0; i < n; i++) {
         Path segment = shortestPath(currentStop, stopIds[i]);
-
-        if (!segment.found)
-        {
+        if (!segment.found) {
+            out.len = 0;
+            out.distance = 0;
+            return false;
+        }
+        if (out.distance > INT_MAX - segment.distance) {
             out.len = 0;
             out.distance = 0;
             return false;
         }
 
-        if (out.distance > INT_MAX - segment.distance)
-        {
-            out.len = 0;
-            out.distance = 0;
-            return false;
-        }
-
-        for (int j = 1; j < segment.len; j++)
-        {
-            if (out.len >= MAX_STOPS)
-            {
+        for (int j = 1; j < segment.len; j++) {
+            if (out.len >= MAX_STOPS) {
                 out.len = 0;
                 out.distance = 0;
                 return false;
             }
-
-            out.stops[out.len] = segment.stops[j];
-            out.len++;
+            out.stops[out.len++] = segment.stops[j];
         }
 
         out.distance += segment.distance;
@@ -135,306 +118,364 @@ bool RoutingEngine::planRoute(
     return true;
 }
 
-int RoutingEngine::criticalRoads(int outA[], int outB[])
-{
-    return graph.criticalRoads(outA, outB);
+bool RoutingEngine::planRoute(int depot, const int* stopIds, int n, Path& out) {
+    int counts[MAX_STOPS];
+    if (n < 0 || n >= MAX_STOPS) {
+        out.len = 0;
+        out.distance = 0;
+        out.found = false;
+        return false;
+    }
+    for (int i = 0; i < n; i++) {
+        counts[i] = 1;
+    }
+    return planRouteForStudents(depot, stopIds, counts, n, out, nullptr);
 }
 
-int RoutingEngine::stopCount() const
-{
-    return graph.stopCount();
-}
-
-bool RoutingEngine::getStop(int id, char* nameOut, int& x, int& y) const
-{
-    return graph.getStop(id, nameOut, x, y);
-}
-
-bool RoutingEngine::getStopAt(int index, int& id, char* nameOut, int& x, int& y) const
-{
-    return graph.getStopAt(index, id, nameOut, x, y);
-}
-
-int RoutingEngine::roadCount() const
-{
-    return graph.roadCount();
-}
-
-bool RoutingEngine::getRoad(int index, int& a, int& b, int& km, bool& closed) const
-{
-    return graph.getRoad(index, a, b, km, closed);
-}
-
-bool RoutingEngine::bruteForceBest(
+bool RoutingEngine::planRouteForStudents(
     int depot,
     const int* stopIds,
+    const int* studentCounts,
     int n,
-    Path& out
-)
-{
+    Path& out,
+    CircularList* outCycle
+) {
     out.len = 0;
     out.distance = 0;
     out.found = false;
-
-    const int MAX_BRUTE_FORCE_STOPS = 8;
-
-    if (stopIds == nullptr || n <= 0 || n > MAX_BRUTE_FORCE_STOPS)
-        return false;
-
-    Path depotCheck = shortestPath(depot, depot);
-
-    if (!depotCheck.found)
-        return false;
-
-    std::vector<int> order;
-
-    for (int i = 0; i < n; i++)
-    {
-        if (stopIds[i] == depot)
-            return false;
-
-        Path stopCheck = shortestPath(stopIds[i], stopIds[i]);
-
-        if (!stopCheck.found)
-            return false;
-
-        for (int j = 0; j < i; j++)
-        {
-            if (stopIds[i] == stopIds[j])
-                return false;
-        }
-
-        order.push_back(stopIds[i]);
+    if (outCycle != nullptr) {
+        outCycle->clear();
     }
 
-    std::sort(order.begin(), order.end());
+    if (n < 0 || n >= MAX_STOPS || (n > 0 && stopIds == nullptr)) {
+        return false;
+    }
 
-    int bestDistance = INT_MAX;
-    std::vector<int> bestOrder;
-    bool foundBest = false;
+    if (!graph.hasStop(depot)) {
+        return false;
+    }
 
-    do
-    {
-        int currentStop = depot;
-        int totalDistance = 0;
-        bool validRoute = true;
+    // Collect unique active target stops that have at least 1 student
+    int targets[MAX_STOPS];
+    bool visited[MAX_STOPS];
+    int targetCount = 0;
 
-        for (int i = 0; i < n; i++)
-        {
-            Path segment = shortestPath(currentStop, order[i]);
-
-            if (!segment.found)
-            {
-                validRoute = false;
+    for (int i = 0; i < n; i++) {
+        int count = (studentCounts == nullptr) ? 1 : studentCounts[i];
+        if (count <= 0) {
+            continue;
+        }
+        int sid = stopIds[i];
+        if (sid == depot) {
+            continue;
+        }
+        if (!graph.hasStop(sid)) {
+            return false;
+        }
+        bool dup = false;
+        for (int j = 0; j < targetCount; j++) {
+            if (targets[j] == sid) {
+                dup = true;
                 break;
             }
+        }
+        if (!dup) {
+            targets[targetCount] = sid;
+            visited[targetCount] = false;
+            targetCount++;
+        }
+    }
 
-            if (totalDistance > INT_MAX - segment.distance)
-            {
-                validRoute = false;
-                break;
+    out.stops[0] = depot;
+    out.len = 1;
+    if (outCycle != nullptr) {
+        outCycle->append(depot);
+    }
+
+    int currentStop = depot;
+
+    for (int step = 0; step < targetCount; step++) {
+        int bestIdx = -1;
+        Path bestSeg{};
+
+        for (int i = 0; i < targetCount; i++) {
+            if (visited[i]) {
+                continue;
             }
-
-            totalDistance += segment.distance;
-            currentStop = order[i];
+            Path seg = shortestPath(currentStop, targets[i]);
+            if (seg.found) {
+                if (bestIdx == -1 || seg.distance < bestSeg.distance) {
+                    bestIdx = i;
+                    bestSeg = seg;
+                }
+            }
         }
 
-        if (validRoute && totalDistance < bestDistance)
-        {
-            bestDistance = totalDistance;
-            bestOrder = order;
-            foundBest = true;
+        if (bestIdx == -1) {
+            out.len = 0;
+            out.distance = 0;
+            if (outCycle != nullptr) {
+                outCycle->clear();
+            }
+            return false;
         }
 
-    } while (std::next_permutation(order.begin(), order.end()));
+        if (out.distance > INT_MAX - bestSeg.distance) {
+            out.len = 0;
+            out.distance = 0;
+            if (outCycle != nullptr) {
+                outCycle->clear();
+            }
+            return false;
+        }
 
-    if (!foundBest)
-        return false;
+        for (int j = 1; j < bestSeg.len; j++) {
+            if (out.len >= MAX_STOPS) {
+                out.len = 0;
+                out.distance = 0;
+                if (outCycle != nullptr) {
+                    outCycle->clear();
+                }
+                return false;
+            }
+            out.stops[out.len++] = bestSeg.stops[j];
+            if (outCycle != nullptr) {
+                outCycle->append(bestSeg.stops[j]);
+            }
+        }
 
-    if (!planRoute(depot, bestOrder.data(), n, out))
+        out.distance += bestSeg.distance;
+        currentStop = targets[bestIdx];
+        visited[bestIdx] = true;
+    }
+
+    out.found = true;
+    return true;
+}
+
+bool RoutingEngine::closeRoadWithReport(
+    int a,
+    int b,
+    int depot,
+    const int* stopIds,
+    const int* studentCounts,
+    int n,
+    RerouteReport& report
+) {
+    report.closed = false;
+    report.rerouted = false;
+    report.oldDistanceKm = 0;
+    report.newDistanceKm = 0;
+    report.extraDistanceKm = 0;
+    report.unreachableCount = 0;
+    report.newRoute = Path{};
+
+    Path oldRoute{};
+    bool hadOld = planRouteForStudents(depot, stopIds, studentCounts, n, oldRoute, nullptr);
+    if (hadOld) {
+        report.oldDistanceKm = oldRoute.distance;
+    }
+
+    if (!closeRoad(a, b)) {
         return false;
+    }
+    report.closed = true;
+
+    report.unreachableCount = unreachableStopsFrom(depot, report.unreachableStops, MAX_STOPS);
+
+    if (planRouteForStudents(depot, stopIds, studentCounts, n, report.newRoute, nullptr)) {
+        report.rerouted = true;
+        report.newDistanceKm = report.newRoute.distance;
+        report.extraDistanceKm = hadOld ? (report.newDistanceKm - report.oldDistanceKm) : 0;
+    }
 
     return true;
 }
 
-bool RoutingEngine::saveToFile(const std::string& filename)
-{
-    std::ofstream file(filename);
+double RoutingEngine::estimateHours(int distanceKm) {
+    if (distanceKm <= 0) {
+        return 0.0;
+    }
+    return static_cast<double>(distanceKm) / static_cast<double>(AVG_SPEED_KMH);
+}
 
-    if (!file)
+int RoutingEngine::estimateMinutes(int distanceKm) {
+    if (distanceKm <= 0) {
+        return 0;
+    }
+    return (distanceKm * 60 + AVG_SPEED_KMH / 2) / AVG_SPEED_KMH;
+}
+
+int RoutingEngine::stopCount() const {
+    return graph.stopCount();
+}
+
+bool RoutingEngine::hasStop(int id) const {
+    return graph.hasStop(id);
+}
+
+bool RoutingEngine::getStop(int id, char* nameOut, int& x, int& y) const {
+    return graph.getStop(id, nameOut, x, y);
+}
+
+bool RoutingEngine::getStopAt(int index, int& id, char* nameOut, int& x, int& y) const {
+    return graph.getStopAt(index, id, nameOut, x, y);
+}
+
+int RoutingEngine::getNeighbours(int id, int outStopIds[], int outDist[], bool outClosed[], int maxOut) const {
+    return graph.getNeighbours(id, outStopIds, outDist, outClosed, maxOut);
+}
+
+int RoutingEngine::roadCount() const {
+    return graph.roadCount();
+}
+
+bool RoutingEngine::getRoad(int index, int& a, int& b, int& km, bool& closed) const {
+    return graph.getRoad(index, a, b, km, closed);
+}
+
+bool RoutingEngine::saveToFile(const std::string& filename) {
+    std::ofstream file(filename);
+    if (!file) {
         return false;
+    }
 
     int total = graph.stopCount();
-
     file << total << '\n';
 
-    for (int i = 0; i < total; i++)
-    {
+    for (int i = 0; i < total; i++) {
         int id, x, y;
         char name[GRAPH_MAX_NAME];
-
-        if (!graph.getStopAt(i, id, name, x, y))
+        if (!graph.getStopAt(i, id, name, x, y)) {
             return false;
-
-        file << id << ' '
-             << std::quoted(name) << ' '
-             << x << ' '
-             << y << '\n';
+        }
+        file << id << ' ' << std::quoted(name) << ' ' << x << ' ' << y << '\n';
     }
 
     int roads = graph.roadCount();
-
     file << roads << '\n';
 
-    for (int i = 0; i < roads; i++)
-    {
+    for (int i = 0; i < roads; i++) {
         int a, b, km;
         bool closed;
-
-        if (!graph.getRoad(i, a, b, km, closed))
+        if (!graph.getRoad(i, a, b, km, closed)) {
             return false;
-
-        file << a << ' '
-             << b << ' '
-             << km << ' '
-             << closed << '\n';
+        }
+        file << a << ' ' << b << ' ' << km << ' ' << closed << '\n';
     }
 
     return file.good();
 }
 
-bool RoutingEngine::loadFromFile(const std::string& filename)
-{
+bool RoutingEngine::loadFromFile(const std::string& filename) {
     std::ifstream file(filename);
-
-    if (!file)
+    if (!file) {
         return false;
+    }
 
-    struct StopData
-    {
+    struct StopData {
         int id;
-        std::string name;
+        char name[GRAPH_MAX_NAME];
         int x;
         int y;
     };
 
-    struct RoadData
-    {
+    struct RoadData {
         int a;
         int b;
         int km;
         bool closed;
     };
 
-    std::vector<StopData> stops;
-    std::vector<RoadData> roads;
+    const int MAX_ROADS = 512;
+    StopData stops[GRAPH_MAX_STOPS];
+    RoadData roads[MAX_ROADS];
 
-    int totalStops;
-
-    if (!(file >> totalStops))
+    int totalStops = 0;
+    if (!(file >> totalStops)) {
         return false;
-
-    if (totalStops < 0 || totalStops > GRAPH_MAX_STOPS)
+    }
+    if (totalStops < 0 || totalStops > GRAPH_MAX_STOPS) {
         return false;
-
-    for (int i = 0; i < totalStops; i++)
-    {
-        StopData stop;
-
-        if (!(file >> stop.id
-                  >> std::quoted(stop.name)
-                  >> stop.x
-                  >> stop.y))
-            return false;
-
-        if (stop.name.empty() || stop.name.length() >= GRAPH_MAX_NAME)
-            return false;
-
-        for (const StopData& existing : stops)
-        {
-            if (existing.id == stop.id)
-                return false;
-        }
-
-        stops.push_back(stop);
     }
 
-    int totalRoads;
+    for (int i = 0; i < totalStops; i++) {
+        std::string tmpName;
+        if (!(file >> stops[i].id >> std::quoted(tmpName) >> stops[i].x >> stops[i].y)) {
+            return false;
+        }
+        if (tmpName.empty() || tmpName.length() >= GRAPH_MAX_NAME) {
+            return false;
+        }
+        std::strcpy(stops[i].name, tmpName.c_str());
 
-    if (!(file >> totalRoads))
+        for (int j = 0; j < i; j++) {
+            if (stops[j].id == stops[i].id) {
+                return false;
+            }
+        }
+    }
+
+    int totalRoads = 0;
+    if (!(file >> totalRoads)) {
         return false;
-
-    if (totalRoads < 0)
+    }
+    if (totalRoads < 0 || totalRoads > MAX_ROADS) {
         return false;
+    }
 
-    for (int i = 0; i < totalRoads; i++)
-    {
-        RoadData road;
-
-        if (!(file >> road.a
-                  >> road.b
-                  >> road.km
-                  >> road.closed))
+    for (int i = 0; i < totalRoads; i++) {
+        int closedInt = 0;
+        if (!(file >> roads[i].a >> roads[i].b >> roads[i].km >> closedInt)) {
             return false;
-
-        if (road.a == road.b || road.km <= 0)
+        }
+        if (roads[i].a == roads[i].b || roads[i].km <= 0) {
             return false;
-
-        if (road.closed != 0 && road.closed != 1)
+        }
+        if (closedInt != 0 && closedInt != 1) {
             return false;
+        }
+        roads[i].closed = (closedInt == 1);
 
         bool foundA = false;
         bool foundB = false;
-
-        for (const StopData& stop : stops)
-        {
-            if (stop.id == road.a)
-                foundA = true;
-
-            if (stop.id == road.b)
-                foundB = true;
+        for (int j = 0; j < totalStops; j++) {
+            if (stops[j].id == roads[i].a) foundA = true;
+            if (stops[j].id == roads[i].b) foundB = true;
         }
-
-        if (!foundA || !foundB)
+        if (!foundA || !foundB) {
             return false;
-
-        for (const RoadData& existing : roads)
-        {
-            if ((existing.a == road.a && existing.b == road.b) ||
-                (existing.a == road.b && existing.b == road.a))
-                return false;
         }
 
-        roads.push_back(road);
+        for (int j = 0; j < i; j++) {
+            if ((roads[j].a == roads[i].a && roads[j].b == roads[i].b) ||
+                (roads[j].a == roads[i].b && roads[j].b == roads[i].a)) {
+                return false;
+            }
+        }
+    }
+
+    std::string extraToken;
+    if (file >> extraToken) {
+        return false;
     }
 
     graph.clear();
 
-    for (const StopData& stop : stops)
-    {
-        if (!graph.addStop(
-                stop.id,
-                stop.name.c_str(),
-                stop.x,
-                stop.y))
-        {
+    for (int i = 0; i < totalStops; i++) {
+        if (!graph.addStop(stops[i].id, stops[i].name, stops[i].x, stops[i].y)) {
             graph.clear();
             return false;
         }
     }
 
-    for (const RoadData& road : roads)
-    {
-        if (!graph.addRoad(road.a, road.b, road.km))
-        {
+    for (int i = 0; i < totalRoads; i++) {
+        if (!graph.addRoad(roads[i].a, roads[i].b, roads[i].km)) {
             graph.clear();
             return false;
         }
-
-        if (road.closed)
-        {
-            if (!graph.closeRoad(road.a, road.b))
-            {
+        if (roads[i].closed) {
+            if (!graph.closeRoad(roads[i].a, roads[i].b)) {
                 graph.clear();
                 return false;
             }
