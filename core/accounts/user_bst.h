@@ -35,8 +35,7 @@ private:
         } else if (acc.getId() > node->data.getId()) {
             node->right = insertRec(node->right, acc, inserted);
         } else {
-            // Update existing ID
-            node->data = acc;
+            // Reject duplicate ID without overwriting existing record
             inserted = false;
         }
         return node;

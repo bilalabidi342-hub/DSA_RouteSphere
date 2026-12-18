@@ -12,7 +12,6 @@
 #include "../core/fleet/transport_service.h"
 #include "../core/fleet/sorting.h"
 #include "../core/fleet/report_manager.h"
-#include "../core/search/trie.h"
 #include "../core/trips/trip_manager.h"
 #include "../core/storage/storage_manager.h"
 
@@ -85,7 +84,7 @@ int main() {
     assert(transport.waitingCount() == 0);
     assert(transport.busLoad(buses, 3) == 2);
 
-    // 4. Greedy route planning & CircularList & Brute Force comparison
+    // 4. Greedy route planning & CircularList
     int stopIds[4] = {5, 4, 3, 2};
     int stopCounts[4] = {
         transport.studentsAtStop(students, 5),
@@ -100,11 +99,6 @@ int main() {
     assert(routing.planRouteForStudents(1, stopIds, stopCounts, 4, routePath, &dailyCycle));
     assert(routePath.distance == 8);
     assert(dailyCycle.size() == 5);
-
-    int gKm = 0, oKm = 0, gap = 0;
-    Path gOut{}, oOut{};
-    assert(routing.compareGreedyVsBruteForce(1, stopIds, 4, gKm, oKm, gap, gOut, oOut));
-    assert(gKm == 8 && oKm == 8 && gap == 0);
 
     // 5. Road Closure test (B-C = 3-4) via reportBlockedRoad
     RerouteReport rpt{};
@@ -128,12 +122,8 @@ int main() {
     assert(trips.completeTrip());
     assert(trips.getLog().size() == 1);
 
-    // 7. Trie prefix search, MergeSort, BinarySearch, MaxHeap Top-K
-    TrieMatch matches[10];
-    assert(PrefixSearchService::searchStudents(students, "Am", matches, 10) == 1);
-    assert(PrefixSearchService::searchStops(routing, "Stop", matches, 10) == 4);
-
-    MaxHeap::Record topStops[4];
+    // 7. MergeSort-based Top-K busiest stops
+    ReportRecord topStops[4];
     assert(ReportManager::topKBusiestStops(routing, students, 4, topStops, 4) == 4);
     assert(topStops[0].id == 5 && topStops[0].value == 3); // Stop D has 3 students
 

@@ -183,31 +183,6 @@ public:
         delete[] arr;
     }
 
-    // Reports top-K longest logged routes by distanceKm (Req 7.5)
-    int getLongestTrips(TripRecord out[], int k) const {
-        if (k <= 0 || out == nullptr || count == 0) {
-            return 0;
-        }
-        TripRecord* arr = new TripRecord[count];
-        int n = toArray(arr, count);
-        // Insertion sort descending by distanceKm
-        for (int i = 1; i < n; i++) {
-            TripRecord key = arr[i];
-            int j = i - 1;
-            while (j >= 0 && arr[j].distanceKm < key.distanceKm) {
-                arr[j + 1] = arr[j];
-                j--;
-            }
-            arr[j + 1] = key;
-        }
-        int got = n < k ? n : k;
-        for (int i = 0; i < got; i++) {
-            out[i] = arr[i];
-        }
-        delete[] arr;
-        return got;
-    }
-
     int nextTripId() const {
         int maxId = 0;
         Node* curr = head;

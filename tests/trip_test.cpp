@@ -74,12 +74,6 @@ int main() {
     assert(log.movePrev());
     assert(std::strcmp(log.current()->date, "2026-12-10") == 0);
 
-    // Longest trip report
-    TripRecord longest[2];
-    assert(log.getLongestTrips(longest, 2) == 2);
-    assert(longest[0].distanceKm == 15);
-    assert(longest[1].distanceKm == 8);
-
     // Save & reload data/trips.txt round-trip
     const char* tmpTrips = "/tmp/test_routesphere_trips.txt";
     assert(log.saveToFile(tmpTrips));

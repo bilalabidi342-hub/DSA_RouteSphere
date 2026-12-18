@@ -37,7 +37,6 @@ int main() {
     assert(!AccountManager::hasPermission(ROLE_PARENT, PERM_MANAGE_MAP));
     assert(!AccountManager::hasPermission(ROLE_PARENT, PERM_MARK_TRIP));
     assert(AccountManager::hasPermission(ROLE_PARENT, PERM_REGISTER_CHILD));
-    assert(AccountManager::hasPermission(ROLE_PARENT, PERM_REQUEST_STOP_CHANGE));
     assert(!AccountManager::hasPermission(ROLE_DRIVER, PERM_REGISTER_CHILD));
     assert(AccountManager::hasPermission(ROLE_DRIVER, PERM_MARK_TRIP));
     assert(AccountManager::hasPermission(ROLE_DRIVER, PERM_REPORT_BLOCKED_ROAD));

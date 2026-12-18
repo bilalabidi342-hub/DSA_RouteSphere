@@ -11,8 +11,6 @@
 enum Permission {
     PERM_VIEW_ASSIGNED = 0,
     PERM_REGISTER_CHILD,
-    PERM_REQUEST_STOP_CHANGE,
-    PERM_SEARCH_PREFIX,
     PERM_VIEW_ROUTE,
     PERM_MARK_TRIP,
     PERM_REPORT_BLOCKED_ROAD,
@@ -147,8 +145,6 @@ public:
             switch (perm) {
                 case PERM_VIEW_ASSIGNED:
                 case PERM_REGISTER_CHILD:
-                case PERM_REQUEST_STOP_CHANGE:
-                case PERM_SEARCH_PREFIX:
                 case PERM_VIEW_ROUTE:
                     return true;
                 default:
@@ -158,7 +154,6 @@ public:
         if (role == ROLE_DRIVER) {
             switch (perm) {
                 case PERM_VIEW_ASSIGNED:
-                case PERM_SEARCH_PREFIX:
                 case PERM_VIEW_ROUTE:
                 case PERM_MARK_TRIP:
                 case PERM_REPORT_BLOCKED_ROAD:

@@ -13,7 +13,7 @@
 #include "../core/fleet/bus_manager.h"
 #include "../core/fleet/transport_service.h"
 #include "../core/fleet/sorting.h"
-
+#include "../core/fleet/report_manager.h"
 #include "../core/trips/trip_manager.h"
 #include "../core/storage/storage_manager.h"
 
@@ -358,7 +358,7 @@ void routingMenu(
         cout << "5. Report / Close Blocked Road (Shows Extra km & BFS Check)\n";
         cout << "6. Reopen Road\n";
         cout << "7. View All Stops & Roads\n";
-        cout << "8. Shortest Path (Array Dijkstra)\n";
+        cout << "8. Shortest Path (Dijkstra)\n";
         cout << "9. Check BFS Connectivity\n";
         cout << "10. Plan Greedy Route (Admin)\n";
         cout << "11. View Today's Planned Route\n";
@@ -578,54 +578,39 @@ void tripMenu(
 
 void searchAndReportsMenu(
     Role currentRole,
-    RoutingEngine& routing,
+    const RoutingEngine& routing,
     const StudentManager& students,
+    const BusManager& buses,
     const AccountManager& accounts
 ) {
     int choice;
     do {
-        cout << "\n===== SEARCH & REPORTS =====\n";
-        cout << "1. Busiest Stops (Insertion Sort)\n";
-        cout << "2. Users in Sorted ID Order (BST In-Order)\n";
+        cout << "\n===== REPORTS =====\n";
+        cout << "1. Top-K Busiest Stops (Merge Sort)\n";
+        cout << "2. Top-K Most Overloaded Buses (Merge Sort)\n";
+        cout << "3. Users in Sorted ID Order (BST In-Order)\n";
         cout << "0. Back\n";
 
         choice = getInteger("Enter choice: ");
         if (choice == 1) {
             if (!requirePermission(currentRole, PERM_VIEW_REPORTS)) continue;
             int k = getInteger("K: ");
-            if (k <= 0) {
-                cout << "K must be at least 1.\n";
-                continue;
-            }
-            int ids[MAX_STOPS], counts[MAX_STOPS];
-            int n = 0;
-            for (int i = 0; i < routing.stopCount() && n < MAX_STOPS; i++) {
-                int id, x, y;
-                char name[MAX_NAME];
-                if (routing.getStopAt(i, id, name, x, y)) {
-                    ids[n] = id;
-                    counts[n] = students.studentsAtStop(id);
-                    n++;
-                }
-            }
-            // Insertion sort, most students first.
-            for (int i = 1; i < n; i++) {
-                int keyId = ids[i];
-                int keyCount = counts[i];
-                int j = i - 1;
-                while (j >= 0 && counts[j] < keyCount) {
-                    ids[j + 1] = ids[j];
-                    counts[j + 1] = counts[j];
-                    j--;
-                }
-                ids[j + 1] = keyId;
-                counts[j + 1] = keyCount;
-            }
-            if (k > n) k = n;
-            for (int i = 0; i < k; i++) {
-                cout << "#" << (i + 1) << " Stop " << ids[i] << ": " << counts[i] << " students\n";
+            ReportRecord out[MAX_STOPS];
+            int got = ReportManager::topKBusiestStops(routing, students, k, out, MAX_STOPS);
+            for (int i = 0; i < got; i++) {
+                cout << "#" << (i + 1) << " Stop " << out[i].id << " (" << out[i].label
+                     << "): " << out[i].value << " students\n";
             }
         } else if (choice == 2) {
+            if (!requirePermission(currentRole, PERM_VIEW_REPORTS)) continue;
+            int k = getInteger("K: ");
+            ReportRecord out[MAX_BUSES];
+            int got = ReportManager::topKOverloadedBuses(buses, k, out, MAX_BUSES);
+            for (int i = 0; i < got; i++) {
+                cout << "#" << (i + 1) << " Bus " << out[i].id << " (" << out[i].label
+                     << "): " << out[i].value << "% (" << out[i].extra << " riders)\n";
+            }
+        } else if (choice == 3) {
             if (!requirePermission(currentRole, PERM_VIEW_REPORTS)) continue;
             UserBST bst;
             bst.buildFromAccountManager(accounts);
@@ -715,28 +700,51 @@ int main() {
             cout << "\n====================================\n";
             cout << " SCHOOL BUS ROUTE MANAGEMENT (" << roleToString(currentRole) << ")\n";
             cout << "====================================\n";
-            cout << "1. Student Management\n";
-            cout << "2. Account Management (Admin)\n";
-            cout << "3. Routing & Road Closures\n";
-            cout << "4. Fleet Management\n";
-            cout << "5. Daily Trip & Logs\n";
-            cout << "6. Search & Reports\n";
-            cout << "7. Save All Data (Admin)\n";
+            if (currentRole == ROLE_PARENT) {
+                cout << "1. Student Management\n";
+                cout << "3. Routing (View Today's Route)\n";
+            } else if (currentRole == ROLE_DRIVER) {
+                cout << "3. Routing & Road Closures\n";
+                cout << "4. Fleet Management\n";
+                cout << "5. Daily Trip & Logs\n";
+            } else {
+                cout << "1. Student Management\n";
+                cout << "2. Account Management (Admin)\n";
+                cout << "3. Routing & Road Closures\n";
+                cout << "4. Fleet Management\n";
+                cout << "5. Daily Trip & Logs\n";
+                cout << "6. Reports\n";
+                cout << "7. Save All Data (Admin)\n";
+            }
             cout << "0. Logout\n";
 
             choice = getInteger("Enter choice: ");
-            if (choice == 1) studentMenu(currentRole, currentUserId, students, buses, routing, transport);
-            else if (choice == 2) accountMenu(currentRole, currentUserId, accounts);
-            else if (choice == 3) routingMenu(currentRole, routing, students, activeRouteCycle, activeRouteDistanceKm);
-            else if (choice == 4) fleetMenu(currentRole, students, buses, routing, transport);
-            else if (choice == 5) tripMenu(currentRole, currentUserId, trips, students, activeRouteCycle, activeRouteDistanceKm);
-            else if (choice == 6) searchAndReportsMenu(currentRole, routing, students, accounts);
-            else if (choice == 7) {
+            if (choice == 1) {
+                if (requirePermission(currentRole, PERM_VIEW_ASSIGNED))
+                    studentMenu(currentRole, currentUserId, students, buses, routing, transport);
+            } else if (choice == 2) {
+                if (requirePermission(currentRole, PERM_MANAGE_USERS))
+                    accountMenu(currentRole, currentUserId, accounts);
+            } else if (choice == 3) {
+                if (requirePermission(currentRole, PERM_VIEW_ROUTE))
+                    routingMenu(currentRole, routing, students, activeRouteCycle, activeRouteDistanceKm);
+            } else if (choice == 4) {
+                if (requirePermission(currentRole, PERM_VIEW_LIMITED_REPORTS))
+                    fleetMenu(currentRole, students, buses, routing, transport);
+            } else if (choice == 5) {
+                if (requirePermission(currentRole, PERM_MARK_TRIP))
+                    tripMenu(currentRole, currentUserId, trips, students, activeRouteCycle, activeRouteDistanceKm);
+            } else if (choice == 6) {
+                if (requirePermission(currentRole, PERM_VIEW_REPORTS))
+                    searchAndReportsMenu(currentRole, routing, students, buses, accounts);
+            } else if (choice == 7) {
                 if (requirePermission(currentRole, PERM_SAVE_LOAD)) {
                     cout << (StorageManager::saveAll(routing, accounts, students, buses, trips.getLog(), "data")
                              ? "All data saved to data/.\n"
                              : "Warning: partial save failure.\n");
                 }
+            } else if (choice != 0) {
+                cout << "Invalid choice.\n";
             }
         } while (choice != 0);
 
