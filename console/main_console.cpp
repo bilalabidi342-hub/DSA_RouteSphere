@@ -13,8 +13,7 @@
 #include "../core/fleet/bus_manager.h"
 #include "../core/fleet/transport_service.h"
 #include "../core/fleet/sorting.h"
-#include "../core/fleet/report_manager.h"
-#include "../core/search/trie.h"
+
 #include "../core/trips/trip_manager.h"
 #include "../core/storage/storage_manager.h"
 
@@ -88,9 +87,8 @@ void studentMenu(
         cout << "2. View Students (Merge Sorted by Name)\n";
         cout << "3. Lookup Student by ID (Hash Map)\n";
         cout << "4. Search Student by Name (Binary Search)\n";
-        cout << "5. Request Stop Change\n";
-        cout << "6. View Waiting Queue\n";
-        cout << "7. Remove Student (Promotes Waitlist)\n";
+        cout << "5. View Waiting Queue\n";
+        cout << "6. Remove Student (Promotes Waitlist)\n";
         cout << "0. Back\n";
 
         choice = getInteger("Enter choice: ");
@@ -180,26 +178,6 @@ void studentMenu(
                 cout << "Student not found.\n";
             }
         } else if (choice == 5) {
-            if (!requirePermission(currentRole, PERM_REQUEST_STOP_CHANGE)) continue;
-            int id = getInteger("Enter student ID: ");
-            const Student* existing = students.findStudent(id);
-            if (existing == nullptr) {
-                cout << "Student not found.\n";
-                continue;
-            }
-            if (currentRole == ROLE_PARENT && existing->getParentId() != currentUserId) {
-                cout << "Access denied: Parents can only modify their own registered children.\n";
-                continue;
-            }
-            int newStop = getInteger("Enter new home stop ID: ");
-            if (transport.requestStopChange(students, buses, routing, id, newStop)) {
-                const Student* s = students.findStudent(id);
-                cout << "Stop updated! Assigned stop: " << s->getAssignedStopId()
-                     << " | Bus: " << (s->isWaiting() ? "WAITLIST" : to_string(s->getBusId())) << "\n";
-            } else {
-                cout << "Stop change failed (invalid student or unreachable stop).\n";
-            }
-        } else if (choice == 6) {
             if (!requirePermission(currentRole, PERM_VIEW_LIMITED_REPORTS)) continue;
             int qIds[MAX_STUDENTS];
             int qn = transport.getWaitingStudentIds(qIds, MAX_STUDENTS);
@@ -208,7 +186,7 @@ void studentMenu(
                 cout << qIds[i] << (i + 1 < qn ? ", " : "");
             }
             cout << "\n";
-        } else if (choice == 7) {
+        } else if (choice == 6) {
             if (!requirePermission(currentRole, PERM_MANAGE_USERS)) continue;
             int id = getInteger("Enter student ID to remove: ");
             if (transport.removeStudent(students, buses, routing, id)) {
@@ -380,12 +358,10 @@ void routingMenu(
         cout << "5. Report / Close Blocked Road (Shows Extra km & BFS Check)\n";
         cout << "6. Reopen Road\n";
         cout << "7. View All Stops & Roads\n";
-        cout << "8. Shortest Path (MinHeap Dijkstra)\n";
+        cout << "8. Shortest Path (Array Dijkstra)\n";
         cout << "9. Check BFS Connectivity\n";
         cout << "10. Plan Greedy Route (Admin)\n";
-        cout << "11. Critical Roads (Tarjan's Bridges)\n";
-        cout << "12. Compare Greedy vs Recursive Brute-Force (<=8 Stops)\n";
-        cout << "13. View Today's Planned Route\n";
+        cout << "11. View Today's Planned Route\n";
         cout << "0. Back\n";
 
         choice = getInteger("Enter choice: ");
@@ -496,44 +472,6 @@ void routingMenu(
                 cout << "Could not plan route.\n";
             }
         } else if (choice == 11) {
-            if (!requirePermission(currentRole, PERM_VIEW_LIMITED_REPORTS)) continue;
-            int a[MAX_STOPS], b[MAX_STOPS];
-            int c = routing.criticalRoads(a, b);
-            cout << "Critical roads (Tarjan): " << c << "\n";
-            for (int i = 0; i < c; i++) {
-                cout << "  Stop " << a[i] << " <-> Stop " << b[i] << "\n";
-            }
-        } else if (choice == 12) {
-            if (!requirePermission(currentRole, PERM_MANAGE_FLEET_PLAN)) continue;
-            int depot = getInteger("Depot stop ID: ");
-            int n = getInteger("Number of stops (1-8): ");
-            if (n < 1 || n > 8) {
-                cout << "Invalid count: must be between 1 and 8.\n";
-                continue;
-            }
-            int stopIds[8];
-            for (int i = 0; i < n; i++) stopIds[i] = getInteger("Stop ID: ");
-            int gKm = 0, oKm = 0, gap = 0;
-            Path gOut{}, oOut{};
-            RouteCompareStatus st = routing.compareGreedyVsBruteForceEx(
-                depot, stopIds, n, gKm, oKm, gap, gOut, oOut);
-            if (st == CMP_OK) {
-                cout << "Greedy: " << gKm << " km | Optimal (Brute-Force): " << oKm
-                     << " km | Gap: " << gap << " km\n";
-            } else if (st == CMP_INVALID_DEPOT) {
-                cout << "Comparison failed: depot stop ID does not exist.\n";
-            } else if (st == CMP_INVALID_STOP) {
-                cout << "Comparison failed: one or more stop IDs do not exist.\n";
-            } else if (st == CMP_DEPOT_IN_LIST) {
-                cout << "Comparison failed: target stop list cannot include the depot.\n";
-            } else if (st == CMP_DUPLICATE_STOP) {
-                cout << "Comparison failed: target stop list contains duplicate stop IDs.\n";
-            } else if (st == CMP_NO_ROUTE) {
-                cout << "Comparison failed: no valid open-road route reaches all selected stops.\n";
-            } else {
-                cout << "Comparison failed: invalid stop count.\n";
-            }
-        } else if (choice == 13) {
             if (!requirePermission(currentRole, PERM_VIEW_ROUTE)) continue;
             if (activeRouteCycle.isEmpty()) {
                 cout << "No active route planned yet.\n";
@@ -640,64 +578,54 @@ void tripMenu(
 
 void searchAndReportsMenu(
     Role currentRole,
-    const RoutingEngine& routing,
+    RoutingEngine& routing,
     const StudentManager& students,
-    const BusManager& buses,
-    const AccountManager& accounts,
-    const TripLog& log
+    const AccountManager& accounts
 ) {
     int choice;
     do {
         cout << "\n===== SEARCH & REPORTS =====\n";
-        cout << "1. Prefix Search (Trie: Stops / Students / Users)\n";
-        cout << "2. Top-K Busiest Stops (MaxHeap)\n";
-        cout << "3. Top-K Most Overloaded Buses (MaxHeap)\n";
-        cout << "4. Longest Logged Routes\n";
-        cout << "5. Users in Sorted ID Order (BST In-Order)\n";
+        cout << "1. Busiest Stops (Insertion Sort)\n";
+        cout << "2. Users in Sorted ID Order (BST In-Order)\n";
         cout << "0. Back\n";
 
         choice = getInteger("Enter choice: ");
         if (choice == 1) {
-            if (!requirePermission(currentRole, PERM_SEARCH_PREFIX)) continue;
-            int cat = getInteger("1. Stops  2. Students  3. Users: ");
-            string prefix = getText("Enter prefix: ");
-            TrieMatch matches[MAX_STUDENTS];
-            int count = 0;
-            if (cat == 1) count = PrefixSearchService::searchStops(routing, prefix.c_str(), matches, MAX_STUDENTS);
-            else if (cat == 2) count = PrefixSearchService::searchStudents(students, prefix.c_str(), matches, MAX_STUDENTS);
-            else if (cat == 3) count = PrefixSearchService::searchUsers(accounts, prefix.c_str(), matches, MAX_STUDENTS);
-            cout << "Matches (" << count << "):\n";
-            for (int i = 0; i < count; i++) {
-                cout << "  [" << matches[i].id << "] " << matches[i].name << "\n";
+            if (!requirePermission(currentRole, PERM_VIEW_REPORTS)) continue;
+            int k = getInteger("K: ");
+            if (k <= 0) {
+                cout << "K must be at least 1.\n";
+                continue;
+            }
+            int ids[MAX_STOPS], counts[MAX_STOPS];
+            int n = 0;
+            for (int i = 0; i < routing.stopCount() && n < MAX_STOPS; i++) {
+                int id, x, y;
+                char name[MAX_NAME];
+                if (routing.getStopAt(i, id, name, x, y)) {
+                    ids[n] = id;
+                    counts[n] = students.studentsAtStop(id);
+                    n++;
+                }
+            }
+            // Insertion sort, most students first.
+            for (int i = 1; i < n; i++) {
+                int keyId = ids[i];
+                int keyCount = counts[i];
+                int j = i - 1;
+                while (j >= 0 && counts[j] < keyCount) {
+                    ids[j + 1] = ids[j];
+                    counts[j + 1] = counts[j];
+                    j--;
+                }
+                ids[j + 1] = keyId;
+                counts[j + 1] = keyCount;
+            }
+            if (k > n) k = n;
+            for (int i = 0; i < k; i++) {
+                cout << "#" << (i + 1) << " Stop " << ids[i] << ": " << counts[i] << " students\n";
             }
         } else if (choice == 2) {
-            if (!requirePermission(currentRole, PERM_VIEW_REPORTS)) continue;
-            int k = getInteger("K: ");
-            MaxHeap::Record out[MAX_STOPS];
-            int got = ReportManager::topKBusiestStops(routing, students, k, out, MAX_STOPS);
-            for (int i = 0; i < got; i++) {
-                cout << "#" << (i + 1) << " Stop " << out[i].id << " (" << out[i].label
-                     << "): " << out[i].value << " students\n";
-            }
-        } else if (choice == 3) {
-            if (!requirePermission(currentRole, PERM_VIEW_REPORTS)) continue;
-            int k = getInteger("K: ");
-            MaxHeap::Record out[MAX_BUSES];
-            int got = ReportManager::topKOverloadedBuses(buses, k, out, MAX_BUSES);
-            for (int i = 0; i < got; i++) {
-                cout << "#" << (i + 1) << " Bus " << out[i].id << " (" << out[i].label
-                     << "): " << out[i].value << "% (" << out[i].extra << " riders)\n";
-            }
-        } else if (choice == 4) {
-            if (!requirePermission(currentRole, PERM_VIEW_LIMITED_REPORTS)) continue;
-            int k = getInteger("K: ");
-            TripRecord out[MAX_TRIPS];
-            int got = log.getLongestTrips(out, k);
-            for (int i = 0; i < got; i++) {
-                cout << "#" << (i + 1) << " Trip " << out[i].tripId << " (" << out[i].date
-                     << ", Bus " << out[i].busId << "): " << out[i].distanceKm << " km\n";
-            }
-        } else if (choice == 5) {
             if (!requirePermission(currentRole, PERM_VIEW_REPORTS)) continue;
             UserBST bst;
             bst.buildFromAccountManager(accounts);
@@ -802,7 +730,7 @@ int main() {
             else if (choice == 3) routingMenu(currentRole, routing, students, activeRouteCycle, activeRouteDistanceKm);
             else if (choice == 4) fleetMenu(currentRole, students, buses, routing, transport);
             else if (choice == 5) tripMenu(currentRole, currentUserId, trips, students, activeRouteCycle, activeRouteDistanceKm);
-            else if (choice == 6) searchAndReportsMenu(currentRole, routing, students, buses, accounts, trips.getLog());
+            else if (choice == 6) searchAndReportsMenu(currentRole, routing, students, accounts);
             else if (choice == 7) {
                 if (requirePermission(currentRole, PERM_SAVE_LOAD)) {
                     cout << (StorageManager::saveAll(routing, accounts, students, buses, trips.getLog(), "data")
